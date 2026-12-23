@@ -24,6 +24,7 @@ jobs:
           set -euo pipefail
           if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then BASE=$(git rev-parse --verify HEAD^ 2>/dev/null || git rev-parse HEAD); fi
           git diff --check "$BASE" HEAD
+          python3 .github/quality/review.py "$BASE"
           echo "QUALITY_BASE=$BASE" >> "$GITHUB_ENV"
           ruby -ryaml -e 'ARGV.each { |p| doc=YAML.load_file(p, aliases: true); abort("Missing jobs in #{p}") unless doc.is_a?(Hash) && doc["jobs"].is_a?(Hash) }' .github/workflows/*.y*ml
       - uses: actions/setup-node@v4
@@ -87,6 +88,12 @@ jobs:
                 const dimensions = await page.evaluate(() => ({width: innerWidth, scroll: document.documentElement.scrollWidth, height: document.body.getBoundingClientRect().height}));
                 assert.ok(dimensions.height > 0, 'Empty page');
                 assert.ok(dimensions.scroll <= dimensions.width + 2, 'Horizontal overflow at ' + width);
+                const link = page.locator('a[href^="mailto:"][href*="subject="]').first();
+                assert.ok(await link.isVisible());
+                const url = new URL(await link.getAttribute('href'));
+                assert.match(url.pathname, /@mpiplumbingcorp\.com$/i);
+                assert.match(url.searchParams.get('subject'), /account deletion request/i);
+                assert.ok(await page.locator('a[href="https://policies.google.com/privacy"]').count() > 0);
                 assert.deepEqual(errors, [], 'Uncaught page errors at ' + width + ': ' + errors.join(', '));
                 console.log('Rendered', width, dimensions);
                 await page.close();
